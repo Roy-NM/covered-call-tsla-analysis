@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="以 Tesla（TSLA）近五年走勢為例，認識 Covered Call（掩護性買權）策略的結構、損益、參數與各階段適用性。教育用途，非投資建議。">
+<title>認識 Covered Call——以 Tesla 近五年為例</title>
+<style>
+  /* ========== 主題變數（淺色預設） ========== */
+  :root {
+    --bg: #f7f8fa;
+    --bg-card: #ffffff;
+    --bg-alt: #eef1f5;
+    --text: #1f2733;
+    --text-soft: #55606e;
+    --border: #dde2e9;
+    --accent: #1a5fb4;
+    --accent-soft: #e4edf9;
+    --good: #1a7f4e;
+    --good-bg: #e6f4ec;
+    --good-border: #9fd4b8;
+    --bad: #b3363d;
+    --bad-bg: #fbebec;
+    --bad-border: #eab2b6;
+    --warn: #9a6b00;
+    --warn-bg: #fdf4dd;
+    --warn-border: #ecd58e;
+    --shadow: 0 1px 3px rgba(20, 30, 45, .08), 0 4px 14px rgba(20, 30, 45, .06);
+    --nav-bg: rgba(255, 255, 255, .92);
+    --img-bg: #ffffff;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181f;
+      --bg-card: #1d232d;
+      --bg-alt: #232a36;
+      --text: #e6eaf0;
+      --text-soft: #9aa5b4;
+      --border: #333c4a;
+      --accent: #6ca4e8;
+      --accent-soft: #22334a;
+      --good: #55c088;
+      --good-bg: #17352a;
+      --good-border: #2c5c45;
+      --bad: #ec8a90;
+      --bad-bg: #3c2226;
+      --bad-border: #6b3a40;
+      --warn: #e0b64f;
+      --warn-bg: #38301a;
+      --warn-border: #6b5c2e;
+      --shadow: 0 1px 3px rgba(0, 0, 0, .4), 0 4px 14px rgba(0, 0, 0, .3);
+      --nav-bg: rgba(20, 24, 31, .92);
+      --img-bg: #f2f3f5; /* 圖表為白底 PNG，深色模式下保留淺色襯底以維持可讀性 */
+    }
+  }
+
+  /* ========== 基礎 ========== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC",
+                 "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+    font-size: 16px;
+  }
+  img { max-width: 100%; height: auto; display: block; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1024px; margin: 0 auto; padding: 0 1.25rem; }
+
+  section { padding: 3.25rem 0 1rem; }
+  h2 {
+    font-size: 1.6rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: .5rem;
+    border-bottom: 2px solid var(--accent);
+    display: inline-block;
+  }
+  h3 { font-size: 1.15rem; margin: 1.5rem 0 .6rem; }
+  p { margin-bottom: .9rem; }
+  ul, ol { margin: 0 0 1rem 1.4rem; }
+  li { margin-bottom: .35rem; }
+  strong { color: var(--text); }
+
+  /* ========== 導覽列 ========== */
+  nav {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--nav-bg);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1024px; margin: 0 auto; padding: .55rem 1.25rem;
+    display: flex; align-items: center; gap: .35rem; flex-wrap: nowrap;
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+  }
+  .nav-brand { font-weight: 700; white-space: nowrap; margin-right: .5rem; color: var(--text); }
+  nav a.nav-link {
+    white-space: nowrap; padding: .25rem .6rem; border-radius: 6px;
+    color: var(--text-soft); font-size: .92rem;
+  }
+  nav a.nav-link:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+
+  /* ========== Hero ========== */
+  header.hero {
+    text-align: center;
+    padding: 4rem 1.25rem 3rem;
+    background: linear-gradient(180deg, var(--accent-soft), var(--bg));
+  }
+  .hero h1 { font-size: clamp(1.6rem, 4.5vw, 2.5rem); margin-bottom: 1rem; letter-spacing: .02em; }
+  .hero p.lead { font-size: 1.1rem; color: var(--text-soft); max-width: 42em; margin: 0 auto 1.4rem; }
+  .badge-edu {
+    display: inline-block;
+    background: var(--warn-bg); color: var(--warn);
+    border: 1px solid var(--warn-border);
+    padding: .35rem 1rem; border-radius: 999px;
+    font-weight: 700; font-size: .95rem;
+  }
+
+  /* ========== 卡片與版面元件 ========== */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.4rem;
+    box-shadow: var(--shadow);
+    margin-bottom: 1.25rem;
+  }
+  .grid { display: grid; gap: 1.25rem; }
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 760px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  figure.chart {
+    background: var(--img-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: .75rem;
+    margin: 1.25rem 0;
+    box-shadow: var(--shadow);
+  }
+  figure.chart img { margin: 0 auto; border-radius: 6px; }
+  figure.chart figcaption {
+    font-size: .85rem; color: var(--text-soft);
+    text-align: center; padding-top: .6rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    figure.chart figcaption { color: #55606e; }
+  }
+
+  .table-scroll { overflow-x: auto; margin: 1rem 0 1.5rem; border: 1px solid var(--border); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: .95rem; background: var(--bg-card); }
+  th, td { padding: .55rem .8rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  thead th { background: var(--bg-alt); font-weight: 700; }
+  tbody tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pos { color: var(--good); font-weight: 600; }
+  .neg { color: var(--bad); font-weight: 600; }
+
+  /* 統計小卡 */
+  .stat {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1rem 1.1rem; box-shadow: var(--shadow);
+  }
+  .stat .label { font-size: .85rem; color: var(--text-soft); }
+  .stat .value { font-size: 1.55rem; font-weight: 700; margin: .1rem 0; font-variant-numeric: tabular-nums; }
+  .stat .note { font-size: .8rem; color: var(--text-soft); }
+
+  /* 參數卡 */
+  .param-card h3 { margin: 0 0 .4rem; color: var(--accent); font-size: 1.05rem; }
+  .param-card .headline { font-size: 1.3rem; font-weight: 700; margin-bottom: .4rem; }
+  .param-card p { font-size: .92rem; color: var(--text-soft); margin-bottom: 0; }
+
+  /* 階段策略卡 */
+  .phase-card { border-left: 6px solid var(--border); }
+  .phase-card.ok   { border-left-color: var(--good); }
+  .phase-card.no   { border-left-color: var(--bad); }
+  .phase-card.cond { border-left-color: var(--warn); }
+  .phase-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem .75rem; margin-bottom: .5rem; }
+  .phase-head h3 { margin: 0; font-size: 1.12rem; }
+  .phase-range { font-size: .85rem; color: var(--text-soft); font-variant-numeric: tabular-nums; }
+  .verdict {
+    display: inline-block; padding: .12rem .7rem; border-radius: 999px;
+    font-size: .85rem; font-weight: 700; border: 1px solid;
+  }
+  .verdict.ok   { color: var(--good); background: var(--good-bg); border-color: var(--good-border); }
+  .verdict.no   { color: var(--bad);  background: var(--bad-bg);  border-color: var(--bad-border); }
+  .verdict.cond { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+  .phase-card dl { margin: .5rem 0 0; }
+  .phase-card dt { font-weight: 700; margin-top: .7rem; font-size: .95rem; }
+  .phase-card dd { margin-left: 0; color: var(--text-soft); font-size: .95rem; }
+
+  /* 原則清單 */
+  ol.principles { list-style: none; margin-left: 0; counter-reset: pr; }
+  ol.principles li {
+    counter-increment: pr;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: .8rem 1rem .8rem 3.2rem; margin-bottom: .7rem; position: relative;
+    box-shadow: var(--shadow);
+  }
+  ol.principles li::before {
+    content: counter(pr);
+    position: absolute; left: .9rem; top: .85rem;
+    width: 1.7rem; height: 1.7rem; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: .95rem;
+  }
+
+  /* 心法清單 */
+  .tip-tag {
+    display: inline-block; font-size: .75rem; font-weight: 700;
+    padding: .05rem .55rem; border-radius: 999px; margin-right: .4rem;
+    vertical-align: .1em; border: 1px solid;
+  }
+  .tip-tag.general  { color: var(--good); background: var(--good-bg); border-color: var(--good-border); }
+  .tip-tag.personal { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+
+  .callout {
+    border-left: 4px solid var(--warn);
+    background: var(--warn-bg);
+    border-radius: 0 10px 10px 0;
+    padding: .8rem 1.1rem;
+    margin: 1rem 0;
+    font-size: .95rem;
+  }
+  .callout.info { border-left-color: var(--accent); background: var(--accent-soft); }
+
+  /* Footer */
+  footer {
+    margin-top: 3.5rem;
+    border-top: 1px solid var(--border);
+    background: var(--bg-alt);
+    padding: 2.25rem 0 2.75rem;
+    font-size: .9rem;
+    color: var(--text-soft);
+  }
+  footer h2 { font-size: 1.15rem; border-bottom: none; margin-bottom: .75rem; color: var(--text); }
+  footer ul { margin-left: 1.3rem; }
+</style>
+</head>
+<body>
+
+<!-- ========== 導覽列 ========== -->
+<nav aria-label="頁內導覽">
+  <div class="nav-inner">
+    <span class="nav-brand">Covered Call × TSLA</span>
+    <a class="nav-link" href="#what">是什麼</a>
+    <a class="nav-link" href="#pros-cons">優缺點</a>
+    <a class="nav-link" href="#params">關鍵參數</a>
+    <a class="nav-link" href="#tsla">TSLA 回顧</a>
+    <a class="nav-link" href="#phases">階段策略</a>
+    <a class="nav-link" href="#principles">七條原則</a>
+    <a class="nav-link" href="#terry">實戰心法</a>
+  </div>
+</nav>
+
+<!-- ========== 1. Hero ========== -->
+<header class="hero" id="top">
+  <div class="wrap">
+    <h1>認識 Covered Call——以 Tesla 近五年為例</h1>
+    <p class="lead">用 TSLA 2021–2026 年五年真實走勢，看懂「持股收租」策略在多頭、空頭、震盪三種環境下的真實面貌：什麼時候該賣、什麼時候不該賣。</p>
+    <span class="badge-edu">教育用途，非投資建議</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ========== 2. Covered Call 是什麼 ========== -->
+<section id="what">
+  <h2>Covered Call 是什麼？</h2>
+  <p><strong>Covered Call（掩護性買權）＝「持有 100 股正股」＋「賣出 1 口 Call（買權）」</strong>的組合部位。「Covered（掩護）」的意思是：手上的正股就是履約義務的擔保——若股價漲過履約價被指派（Assignment），直接交出手上的股票即可，不必在市場上高價回補。這與沒有正股就賣 Call 的 Naked Call（裸賣，風險理論上無限）完全不同。</p>
+  <p>它的本質是一句話：<strong>以放棄部分上漲空間，換取當下確定的權利金（Premium）收入</strong>——可以想成「幫手上的股票收租」。常見別名：Buy-Write、備兌開倉。</p>
+
+  <figure class="chart">
+    <img src="charts/covered_call_payoff.png" alt="Covered Call 到期損益結構示意圖：假設股價 100 買進、賣出履約價 110 的 Call、收權利金 3。紅色實線為 Covered Call 損益，在股價 110 以上封頂於每股 13 元；灰色虛線為純持股損益。損益兩平點為 97 元。" loading="lazy">
+    <figcaption>Covered Call 到期損益結構示意圖（示意試算，未計手續費／稅務／除息影響；教育用途，非投資建議）</figcaption>
+  </figure>
+
+  <div class="grid grid-3">
+    <div class="card">
+      <h3 style="margin-top:0">最大獲利（封頂）</h3>
+      <p>＝ 權利金 ＋（履約價 − 持股成本）。以圖中示例：成本 $100、履約價 $110、權利金 $3，最大獲利 ＝ (110 − 100) + 3 ＝ <strong>$13／股</strong>。到期股價 ≥ 履約價時發生，之後股價再高也一樣——<strong>上檔獲利被封頂（Capped）</strong>。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">損益兩平點</h3>
+      <p>＝ 持股成本 − 每股權利金 ＝ 100 − 3 ＝ <strong>$97</strong>。到期股價在 $97 以上都不虧；介於 $97～$110 時，留住股票又賺到權利金，是最理想的區間。</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">下檔保護（有限）</h3>
+      <p>只有所收的 <strong>$3 權利金</strong>能緩衝下跌。股價大跌時，權利金只抵掉一小段，部位仍會隨正股虧損——<strong>Covered Call 不會改變「大跌照虧」的風險本質</strong>。</p>
+    </div>
+  </div>
+  <p style="color:var(--text-soft);font-size:.92rem">補充：Covered Call 的到期損益圖形狀與「賣出 Put（Short Put）」相同，這也是兩者風險屬性常被相提並論的原因。</p>
+</section>
+
+<!-- ========== 3. 優缺點與常見迷思 ========== -->
+<section id="pros-cons">
+  <h2>優缺點與常見迷思</h2>
+  <div class="grid grid-2">
+    <div class="card" style="border-top:4px solid var(--good)">
+      <h3 style="margin-top:0;color:var(--good)">優點</h3>
+      <ul>
+        <li><strong>穩定現金流</strong>：每個週期收一次權利金，提高持股的整體殖利率（Yield Enhancement）。</li>
+        <li><strong>有限的下檔緩衝</strong>：權利金持續降低持有成本。</li>
+        <li><strong>盤整期表現佳</strong>：在區間盤整或溫和上漲時，報酬通常優於單純持股。</li>
+        <li><strong>策略單純</strong>：方向性溫和，適合長期持有者做收益增益。</li>
+      </ul>
+    </div>
+    <div class="card" style="border-top:4px solid var(--bad)">
+      <h3 style="margin-top:0;color:var(--bad)">缺點</h3>
+      <ul>
+        <li><strong>上檔被封頂</strong>：遇到噴出行情，只賺到權利金，眼睜睜看股票飛走。</li>
+        <li><strong>報酬偏態「賺小賠大」</strong>：標的長期大漲時，總報酬可能落後純持股。</li>
+        <li><strong>下檔風險仍在</strong>：股價大跌時照樣虧損，權利金只是杯水車薪。</li>
+        <li><strong>隱形成本</strong>：交易成本、稅務、頻繁轉倉的管理精力。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="card" style="border-top:4px solid var(--warn)">
+    <h3 style="margin-top:0;color:var(--warn)">兩個最常見的迷思</h3>
+    <ul>
+      <li><strong>迷思一：「賣 Call 穩賺權利金」</strong>——權利金是有的，但股價大跌時整體部位照樣虧損。它不是無風險收租。</li>
+      <li><strong>迷思二：「這策略沒有風險」</strong>——真正的風險是「少賺」（上檔機會成本）＋「照跌」（下檔風險）。報酬分布被「削頭」：上檔被砍掉、下檔幾乎全留，只換到一筆權利金。</li>
+    </ul>
+    <p style="margin-bottom:0">一句話總結適用標的：<strong>「你願意抱、但短期不覺得會飛的股票」</strong>。若你相信它三個月內翻倍，就不該把上檔賣掉；若你覺得它會崩，根本不該重壓正股。Covered Call 活在「溫和看多到盤整」這個中間地帶。</p>
+  </div>
+</section>
+
+<!-- ========== 4. 關鍵參數 ========== -->
+<section id="params">
+  <h2>四個關鍵參數</h2>
+  <p>開倉前要決定的兩件事——「賣多遠的履約價」（用 Delta 衡量）與「賣多長的天期」（DTE），再加上兩個影響定價與損益節奏的因子（IV、Theta）。</p>
+  <div class="grid grid-2">
+    <div class="card param-card">
+      <h3>Delta（約當被履約機率）</h3>
+      <div class="headline">0.15 – 0.30</div>
+      <p>Call 的 Delta 可粗略視為「到期被履約的機率」。<strong>0.30 較積極</strong>：權利金多、較易被指派；<strong>0.15 較保守</strong>：保留較多上檔、被指派機率低，適合不太想失去股票的人。選 Delta 就是在「被指派機率 vs. 權利金」之間找平衡。</p>
+    </div>
+    <div class="card param-card">
+      <h3>DTE（距到期天數）</h3>
+      <div class="headline">30 – 45 天</div>
+      <p>業界慣用區間：時間價值衰減效率佳，且被行情反咬的風險相對可控。週選（Weekly）收租頻率高，但需更頻繁管理，一次消息面事件可能吃掉數週權利金。</p>
+    </div>
+    <div class="card param-card">
+      <h3>IV（隱含波動率）</h3>
+      <div class="headline">愈高，權利金愈貴</div>
+      <p>IV 是關鍵定價因子：IV 偏高（財報前、市場恐慌時）權利金膨脹、收租愈划算；但高 IV 往往伴隨大波動，屬「高報酬高風險」。IV 低迷時收租報酬有限。</p>
+    </div>
+    <div class="card param-card">
+      <h3>Theta（時間價值衰減）</h3>
+      <div class="headline">賣方的朋友</div>
+      <p>價外（OTM）選擇權的價值全是時間價值，會隨時間流逝——愈接近到期衰減愈快（末段加速）。賣方每天「躺著收」Theta，這正是 Covered Call 現金流的來源。</p>
+    </div>
+  </div>
+  <div class="callout info">
+    <strong>常用管理紀律</strong>：權利金賺到約 50% 就買回了結、重開新倉；股價逼近履約價、Delta 明顯上升時果斷 Roll Up（買回舊倉、賣出更高履約價的新倉）；除息日前留意提前指派（Early Assignment）風險；財報週波動如炸彈，保守做法直接避開。
+  </div>
+</section>
+
+<!-- ========== 5. TSLA 五年回顧 ========== -->
+<section id="tsla">
+  <h2>TSLA 五年回顧（2021/07 – 2026/07）</h2>
+  <p>為什麼用 Tesla 當教材？因為它在五年內把 Covered Call 會遇到的三種環境——<strong>單邊噴出、崩跌探底、大區間震盪</strong>——全部演了一遍，而且每一段都很極端。</p>
+
+  <figure class="chart">
+    <img src="charts/tsla_price_phases.png" alt="TSLA 近五年股價走勢與階段分段圖（2021/07 至 2026/07）：第 1 段 +88% 衝高、第 2 段 -74% 大跌探底、第 3 段 +171% 強力反彈、第 4 段 +64% 先蹲後跳、第 5 段 -18% 回檔後創高再拉回。" loading="lazy">
+    <figcaption>TSLA 近五年股價走勢與五大階段分段（調整後收盤價；分段依 zigzag 規則量化產生。資料來源：Yahoo Finance）</figcaption>
+  </figure>
+
+  <h3>關鍵統計</h3>
+  <div class="grid grid-3">
+    <div class="stat">
+      <div class="label">全期間年化波動度</div>
+      <div class="value">59.3%</div>
+      <div class="note">日報酬標準差 × √252；單年介於 44%～67%</div>
+    </div>
+    <div class="stat">
+      <div class="label">全期間最大回撤</div>
+      <div class="value neg">-73.6%</div>
+      <div class="note">2021-11-04 高點 409.97 → 2023-01-03 低點 108.10</div>
+    </div>
+    <div class="stat">
+      <div class="label">五年收盤價區間</div>
+      <div class="value">108 – 490</div>
+      <div class="note">最低 108.10（2023-01-03）／最高 489.88（2025-12-16）</div>
+    </div>
+  </div>
+
+  <h3>各年度報酬率</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>年度</th><th class="num">期初收盤</th><th class="num">期末收盤</th><th class="num">報酬率</th><th>資料涵蓋</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>2021</td><td class="num">217.79</td><td class="num">352.26</td><td class="num pos">+61.7%</td><td>部分年度（自 7/14 起，120 個交易日）</td></tr>
+        <tr><td>2022</td><td class="num">399.93</td><td class="num">123.18</td><td class="num neg">-69.2%</td><td>全年</td></tr>
+        <tr><td>2023</td><td class="num">108.10</td><td class="num">248.48</td><td class="num pos">+129.9%</td><td>全年</td></tr>
+        <tr><td>2024</td><td class="num">248.42</td><td class="num">403.84</td><td class="num pos">+62.6%</td><td>全年</td></tr>
+        <tr><td>2025</td><td class="num">379.28</td><td class="num">449.72</td><td class="num pos">+18.6%</td><td>全年</td></tr>
+        <tr><td>2026</td><td class="num">438.07</td><td class="num">394.76</td><td class="num neg">-9.9%</td><td>部分年度（至 7/13，131 個交易日）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="color:var(--text-soft);font-size:.9rem">收盤價為調整後收盤價（已還原配股／配息影響）。資料區間 2021-07-14 ～ 2026-07-13，共 1,254 個交易日。資料來源：Yahoo Finance。</p>
+</section>
+
+<!-- ========== 6. 五大階段策略卡 ========== -->
+<section id="phases">
+  <h2>五大階段策略卡</h2>
+  <p>把五年切成五個大階段，逐段回答同一個問題：「這段適不適合賣 Covered Call？」判定分三種：<span class="verdict ok">適合</span>　<span class="verdict cond">有條件</span>　<span class="verdict no">不適合</span>。以下所有 Delta、權利金與報酬數字皆為<strong>教學示意</strong>，非實際歷史選擇權報價。</p>
+
+  <!-- 階段 1 -->
+  <div class="card phase-card no">
+    <div class="phase-head">
+      <h3>階段 1｜2021 下半年衝高至歷史高點</h3>
+      <span class="phase-range">2021-07-14 → 2021-11-04：217.79 → 409.97（+88.2%，80 個交易日）</span>
+      <span class="verdict no">不適合</span>
+    </div>
+    <dl>
+      <dt>情境</dt>
+      <dd>一路衝高、噴出（Melt-up）至歷史高點的強多頭，4 個月股價幾乎翻倍。</dd>
+      <dt>為什麼不適合</dt>
+      <dd>上檔獲利被封頂，賣 Call 會把最肥的一段漲幅整段讓出去，機會成本極高——正是「強烈看多、預期噴出時不該賣 Call」的典型。</dd>
+      <dt>若真要操作（偏保守）</dt>
+      <dd>只用極低 Delta 0.10～0.15（深度價外）、偏短天期（週選～30 天），方便快速 Roll Up 追價；但即使賣 15%～20% 價外，10 月底的行情仍會遠遠穿過履約價。</dd>
+      <dt>事後檢討</dt>
+      <dd>示意試算：$250 持股賣 $300 Call 收 $10，被指派實現 $60／股；純持股賺 $150／股——<strong>少賺約 $90／股</strong>。噴出行情下，Covered Call「削頭」的缺點被放到最大，勤 Roll Up 也追不上漲速。</dd>
+    </dl>
+  </div>
+
+  <!-- 階段 2 -->
+  <div class="card phase-card cond">
+    <div class="phase-head">
+      <h3>階段 2｜2022 全年大跌探底</h3>
+      <span class="phase-range">2021-11-04 → 2023-01-03：409.97 → 108.10（-73.6%，291 個交易日）</span>
+      <span class="verdict cond">有條件適合</span>
+    </div>
+    <dl>
+      <dt>情境</dt>
+      <dd>全期間最大回撤 -73.6% 的主跌段，跌勢從 2021 年底一路延伸至 2023 年初。</dd>
+      <dt>為什麼有條件</dt>
+      <dd>下跌趨勢中賣 Call 能持續收租、降低持股成本，且被指派機率低（股價一路往下，很難碰到上方履約價）；但<strong>權利金只是杯水車薪</strong>，擋不住正股腰斬再腰斬。</dd>
+      <dt>參數建議（示意）</dt>
+      <dd>Delta 可較積極 0.30～0.35（短期看跌、多收權利金）、DTE 30～45 天讓 Theta 穩定進帳；多數 Call 到期價外歸零，權利金落袋後重開新倉。</dd>
+      <dt>事後檢討</dt>
+      <dd>示意試算：每月賣一次約 4% 價外 Call，一年約收 $120／股；但同期正股帳面損失約 $302／股——權利金只抵掉約四成跌幅，仍大幅虧損。<strong>想真正防守大跌，應考慮減碼或買 Put，而不是靠賣 Call。</strong></dd>
+    </dl>
+  </div>
+
+  <!-- 階段 3 -->
+  <div class="card phase-card no">
+    <div class="phase-head">
+      <h3>階段 3｜2023 上半年強力反彈</h3>
+      <span class="phase-range">2023-01-03 → 2023-07-18：108.10 → 293.34（+171.4%，134 個交易日）</span>
+      <span class="verdict no">不適合</span>
+    </div>
+    <dl>
+      <dt>情境</dt>
+      <dd>自底部強力反彈，半年 +171.4% 的急漲段。</dd>
+      <dt>為什麼不適合</dt>
+      <dd>和階段 1 同病相憐：又是快速噴出、上檔被封頂。差別在這是「低基期反彈」——若你在底部進場、成本低，被指派實現獲利心理上還算能接受，但相對純持股仍明顯落後。</dd>
+      <dt>若真要操作（極保守）</dt>
+      <dd>Delta 0.15 以下、偏短天期；反彈段的核心動作是<strong>頻繁 Roll Up</strong>——股價一漲、Delta 一到就上調履約價，避免被過早叫走。</dd>
+      <dt>事後檢討</dt>
+      <dd>示意試算：$180 持股賣 $215 Call 收 $8，被指派實現 $43／股；純持股賺 $113／股——<strong>少賺約 $70／股</strong>。反彈段賣 Call 的宿命：勤 Roll Up 仍追不上漲速，常在半山腰被指派。</dd>
+    </dl>
+  </div>
+
+  <!-- 階段 4 -->
+  <div class="card phase-card cond">
+    <div class="phase-head">
+      <h3>階段 4｜2023 下半年至 2024 年底：先蹲後跳</h3>
+      <span class="phase-range">2023-07-18 → 2024-12-17：293.34 → 479.86（+63.6%，358 個交易日）</span>
+      <span class="verdict cond">前段適合、後段不適合</span>
+    </div>
+    <dl>
+      <dt>情境</dt>
+      <dd>先震盪探底（2024-04-22 低點約 $142，子段落 -51.6%），再由年底大選行情帶動噴出（子段落 +237.8%）。同一大階段內含兩種完全相反的環境。</dd>
+      <dt>前段（震盪探底）＝ 教科書甜蜜區</dt>
+      <dd>盤整偏空、IV 高、權利金肥、被指派機率低。Delta 0.25～0.30、DTE 30～45 天，以「賺 50% 了結、重開新倉」滾動收租。示意試算：半年約 6 次、合計約 $48／股淨落袋，且多數月份保住股票——Covered Call 最理想的成果。</dd>
+      <dt>後段（年底噴出）＝ 重演階段 1</dt>
+      <dd>一旦股價放量突破、連續創高，應立即退回極低 Delta（≤0.15）或暫停賣 Call。示意試算：$250 持股賣 $290 Call 收 $10，被指派實現 $50／股；純持股賺 $230／股——<strong>少賺約 $180／股</strong>。</dd>
+      <dt>事後檢討</dt>
+      <dd>同一套參數在前後兩段的結果天差地別。<strong>關鍵能力是辨識情境轉折、及時調參</strong>——這是五段中最有教學價值的一段。</dd>
+    </dl>
+  </div>
+
+  <!-- 階段 5 -->
+  <div class="card phase-card ok">
+    <div class="phase-head">
+      <h3>階段 5｜2025 年初至 2026 年中：大區間震盪</h3>
+      <span class="phase-range">2024-12-17 → 2026-07-13：479.86 → 394.76（-17.7%，390 個交易日）</span>
+      <span class="verdict ok">整體適合</span>
+    </div>
+    <dl>
+      <dt>情境</dt>
+      <dd>淨漲跌僅 -17.7%，卻內含 -53.8% 回檔、+120.8% 反彈創五年新高（2025-12-16 收 489.88）、再 -19.4% 拉回的劇烈來回。</dd>
+      <dt>為什麼適合</dt>
+      <dd><strong>大區間、來回震盪、無明確單邊趨勢，正是 Covered Call 的主場</strong>——反覆收租、Theta 持續進帳，且高波動使權利金格外豐厚。</dd>
+      <dt>參數建議（隨子段落切換，示意）</dt>
+      <dd>下跌子段落：Delta 0.30～0.35 積極收租；反彈子段落：退到 Delta ≤0.15、勤 Roll Up；回落整理子段落：Delta 0.25～0.30、DTE 30～45 天的甜蜜區。注意別在低點附近被指派（賣在谷底最傷），下跌段履約價別壓太低。</dd>
+      <dt>事後檢討</dt>
+      <dd>示意試算：整段約 1.5 年估年淨收約 $100～$140／股權利金，而同期正股淨跌約 $85／股——<strong>權利金收入不僅抵掉淨跌幅、還可能翻正</strong>。純持股一年多顛簸卻近乎原地踏步，持續收租的整體報酬與體驗往往更好；前提是要能隨子段落調參。</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ========== 7. 五年總結 7 條原則 ========== -->
+<section id="principles">
+  <h2>五年總結：七條原則</h2>
+  <p>把五個階段的經驗濃縮成七條「什麼時候該賣、什麼時候不該賣」的原則：</p>
+  <ol class="principles">
+    <li><strong>震盪盤與盤整期最該賣</strong>——像階段 4 前段、階段 5：大區間來回、無單邊趨勢時，反覆收租＋Theta 進帳，報酬與體驗常優於純持股。</li>
+    <li><strong>噴出／急漲段最不該賣</strong>——像階段 1、3、4 後段：上檔被封頂會少賺一大段；若非賣不可，只用極低 Delta（≤0.15）並勤 Roll Up。</li>
+    <li><strong>下跌段可賣但別當防護傘</strong>——像階段 2：權利金能持續降低成本、被指派機率低，但只是杯水車薪，擋不住大跌；真要防守應減碼或買 Put。</li>
+    <li><strong>Delta 隨情境調</strong>——跌段／看空可積極（0.30～0.35），漲段須保守（≤0.15 保留上檔），盤整取中（0.25～0.30）；DTE 以 30–45 天為主，追價時改用短天期週選。</li>
+    <li><strong>Delta 到就 Roll Up、賺 50% 就了結</strong>——兩條紀律全期間適用：漲段重 Roll Up，跌段與盤整重「賺 50% 買回重開」。</li>
+    <li><strong>永遠避開財報週</strong>——TSLA 財報常跳空穿價，保守做法一律避開或降低部位。</li>
+    <li><strong>前提是長期看好、被指派也甘願</strong>——TSLA 高波動（年化 59.3%、最大回撤 -73.6%），Covered Call 不改變下檔風險本質，只把「不確定的上漲」換成「當下確定的權利金」；不願失去股票或不看好，就不該賣。</li>
+  </ol>
+</section>
+
+<!-- ========== 8. 影片作者實戰心法 ========== -->
+<section id="terry">
+  <h2>影片作者 Terry 的實戰心法</h2>
+  <p>以下整理自 YouTube 影片
+    <a href="https://www.youtube.com/watch?v=2avMoXe8Bwg" target="_blank" rel="noopener noreferrer">《離開職場的 Life Update 與收入來源分享》（youtube.com/watch?v=2avMoXe8Bwg）</a>，
+    頻道主 Terry 為前矽谷軟體工程師，Covered Call 為其離開職場後的主要收入之一。標示
+    <span class="tip-tag general">通識</span> 者與本文知識架構互相印證；標示
+    <span class="tip-tag personal">個人個案</span> 者屬作者個人分享，<strong>不代表普遍可達成的結果</strong>。</p>
+
+  <div class="card">
+    <ul style="margin-bottom:0">
+      <li><span class="tip-tag general">通識</span><strong>保守穩健、不激進（not aggressive）</strong>——偏向低 Delta 的保守參數，不追求極限收租。</li>
+      <li><span class="tip-tag general">通識</span><strong>長期看好正股才做</strong>——前提是長期看好手中股票（尤其 TSLA）、被指派也願意；不願失去核心持股就用更低 Delta 或不賣。</li>
+      <li><span class="tip-tag general">通識</span><strong>Delta 到了就馬上 Roll Up</strong>——股價漲上去、Delta 上升時果斷執行，避免股票被低價叫走。</li>
+      <li><span class="tip-tag general">通識</span><strong>盡量避開財報（Earnings）期間</strong>——財報是波動炸彈，一次跳空可能吃掉數週權利金。</li>
+      <li><span class="tip-tag personal">個人個案</span><strong>自寫工具每日自動判斷</strong>——工程師背景的特色做法：程式每天掃描持倉，判斷何時開倉、獲利了結、Roll Up。</li>
+      <li><span class="tip-tag personal">個人個案</span><strong>熟悉標的股性</strong>——投資 TSLA 多年、熟悉其波動節奏；屬個人經驗與信心，非可複製的通則。</li>
+      <li><span class="tip-tag personal">個人個案</span><strong>「持股體驗更好」</strong>——持股＋收租比單純持股更有掌控感、更安心；這是主觀感受，呼應「盤整期報酬較佳」的結構性原因。</li>
+      <li><span class="tip-tag personal">個人個案</span><strong>收入面分享</strong>——標的為 TSLA、NVDA、PLTR，年權利金收入可抵掉他當工程師的薪水、足以支應生活開銷，並以「財務護城河、多元收入」為整體理財觀。</li>
+    </ul>
+  </div>
+
+  <div class="callout">
+    <strong>引用提醒</strong>：Terry 在影片中強調收入面，但未細講「下檔照跌、上檔封頂」的取捨——請搭配本文第 2、3 節的損益結構與機會成本一起理解，避免誤以為穩賺。另外，TSLA 屬高波動標的，一般並不算「保守」的標的選擇；「熟悉股性、不難掌控」是個人信心，非通用結論。
+  </div>
+</section>
+
+</main>
+
+<!-- ========== 9. Footer ========== -->
+<footer>
+  <div class="wrap">
+    <h2>免責聲明</h2>
+    <ul>
+      <li>本網站內容僅供<strong>教育用途</strong>，不構成任何投資建議、要約或招攬；選擇權交易具高風險，可能損失全部本金，投資前請諮詢合格專業人士。</li>
+      <li>文中所有 Delta、DTE、權利金與策略報酬數字均為<strong>示意試算</strong>，非實際歷史選擇權報價；實際報價受隱含波動率、利率、股價與時間影響。</li>
+      <li>股價資料來源：<strong>Yahoo Finance</strong>（調整後收盤價，2021-07-14 ～ 2026-07-13）；走勢分段由量化規則（zigzag）產生，定性描述僅供參考。</li>
+      <li>「影片作者實戰心法」整理自公開 YouTube 影片，屬原作者個人分享與個案經驗，不代表普遍可達成的結果。</li>
+      <li>稅務處理因人而異，請洽稅務專業人士。</li>
+    </ul>
+    <p style="margin-top:1.25rem">整理：Roy ｜ 產出日期：2026-07-14 ｜ <a href="#top">回到頁首 ↑</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
